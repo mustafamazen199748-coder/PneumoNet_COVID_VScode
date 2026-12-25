@@ -161,7 +161,12 @@ This file represents the inference gateway and actual operation of the model, an
    cd PneumoNet_COVID_VScode
    ```
 
-2. **Get the Model:** Download `final_model.onnx` from the [Releases page](https://github.com/mustafamazen199748-coder/PneumoNet_COVID_VScode/releases) and place it in the project folder, next to the `Dockerfile`.
+2. **Get the Model:** `final_model.onnx` (112 MB) is not stored in Git. Generate it in the project folder by running the training script (a GPU is recommended):
+
+   ```bash
+   pip install -r requirements-train.txt
+   python train_PneumoNet_COVID_.py
+   ```
 
 3. **Build the Docker Image:**
 
