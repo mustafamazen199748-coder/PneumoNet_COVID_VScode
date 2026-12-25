@@ -1,3 +1,18 @@
+# Model weights (larger than the GitHub 100 MB limit)
 *.pth
 *.onnx
+
+# Nested copy of the repository
 PneumoNet_COVID_VScode/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Secrets and data
+.env
+kaggle.json
+*.zip

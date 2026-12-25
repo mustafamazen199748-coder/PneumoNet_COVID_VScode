@@ -13,6 +13,8 @@ from PIL import Image, UnidentifiedImageError
 
 ONNX_PATH = os.getenv("ONNX_PATH", "final_model.onnx")
 CLASSES = ["COVID", "Normal"]          # COVID = 0 and Normal = 1
+MAX_FILE_BYTES = 20 * 1024 * 1024      # Reject uploads larger than 20 MB
+MIN_IMAGE_SIDE = 224                   # Reject images smaller than the model input
 
 # The model is copied into the Docker image, so there is no upload step
 if not os.path.exists(ONNX_PATH):
@@ -34,12 +36,12 @@ assert session.get_outputs()[0].shape[-1] == len(CLASSES), "The number of output
 # ----- Preprocessing (matches val_transforms used during training) -----
 def preprocess_pytorch_style(X, resize_size=236, crop_size=224):
     """
-X: Shape (N, H, W, 3) with values ​​in [0, 255] (e.g., (1, 299, 299, 3))
-Output: Shape (N, 3, 224, 224), type float32
+    X: Shape (N, H, W, 3) with values in [0, 255] (e.g., (1, 299, 299, 3))
+    Output: Shape (N, 3, 224, 224), type float32
 
-Steps: Resize the shorter side to 236 (using bilinear interpolation), followed by a CenterCrop to 224.
-Then, divide by 255, convert from NHWC to NCHW format, and apply ImageNet normalization.
-"""
+    Steps: Resize the shorter side to 236 (using bilinear interpolation), followed by a CenterCrop to 224.
+    Then, divide by 255, convert from NHWC to NCHW format, and apply ImageNet normalization.
+    """
     batch = []
     for img in X:
         # Resizing is performed using PIL, exactly as in the training phase (with antialiasing)
@@ -76,13 +78,21 @@ def softmax(logits):
     exp = np.exp(logits - logits.max(axis=1, keepdims=True))   # Subtract the max for numerical stability
     return exp / exp.sum(axis=1, keepdims=True)
 
+
 def predict(image_path):
-    image = Image.open(image_path).convert("RGB")               # X-ray images are grayscale, so we convert them into 3 channels.
+    image = Image.open(image_path)
+    # 16-bit images are clipped to white by convert("RGB"), which silently corrupts the prediction
+    if image.mode.startswith(("I", "F")):
+        raise ValueError("16-bit images are not supported, convert the image to 8-bit first")
+    if min(image.size) < MIN_IMAGE_SIDE:
+        raise ValueError(f"Image is too small, the minimum side is {MIN_IMAGE_SIDE} pixels")
+    image = image.convert("RGB")                                # X-ray images are grayscale, so we convert them into 3 channels.
     X = np.asarray(image, dtype=np.float32)[np.newaxis, ...]    # (1, H, W, 3)
     logits = session.run([output_name], {input_name: preprocess_pytorch_style(X)})[0]
     probs = softmax(logits)[0]
     idx = int(probs.argmax())
     return CLASSES[idx], {c: float(p) for c, p in zip(CLASSES, probs)}
+
 
 # %% Part Two: Uploading and Classifying Images (API)
 app = FastAPI(title="COVID Classifier")
@@ -95,11 +105,16 @@ def health():
 
 @app.post("/predict")
 def predict_endpoint(file: UploadFile = File(...)):
+    data = file.file.read(MAX_FILE_BYTES + 1)
+    if len(data) > MAX_FILE_BYTES:
+        raise HTTPException(status_code=413, detail="File is too large")
     try:
         # predict() accepts a path or a file-like object
-        label, probs = predict(io.BytesIO(file.file.read()))
-    except (UnidentifiedImageError, OSError):
+        label, probs = predict(io.BytesIO(data))
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
         raise HTTPException(status_code=400, detail="Not a valid image file")
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
     return {
         "filename": file.filename,
         "prediction": label,

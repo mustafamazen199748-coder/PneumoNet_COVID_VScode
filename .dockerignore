@@ -1,0 +1,4 @@
+*
+!requirements.txt
+!predict_covid_classifier_convnext_tiny.py
+!final_model.onnx
