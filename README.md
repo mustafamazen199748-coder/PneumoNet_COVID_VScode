@@ -150,7 +150,7 @@ This file represents the inference gateway and actual operation of the model, an
 1. **Run the Docker Container:** To run the model and API service directly, execute the following command in the Terminal:
 
    ```bash
-   docker run -it --rm -p 8080:8000 pneumonet
+   docker run -it --rm -p 8080:8000 covid-api
    ```
 
 2. **Test the Model via the Interactive Interface:** After running the container, open the following link in your browser to upload chest X-ray images and test the model:
