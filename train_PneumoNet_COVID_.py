@@ -9,7 +9,11 @@ Original file is located at
 # Obtaining data
 """
 
+import os
 import kagglehub
+
+# Windows cannot start DataLoader workers from a script without a __main__ guard
+NUM_WORKERS = 0 if os.name == "nt" else 2
 from pathlib import Path
 
 # Download all data
@@ -106,9 +110,9 @@ from pathlib import Path
 from sklearn.model_selection import train_test_split
 
 # The folder that will contain train and val
-split_root = Path("/content/covid_split")
+split_root = Path("data/covid_split")
 # A separate, isolated folder for the test images (never used in training or hyperparameter tuning)
-holdout_root = Path("/content/covid_deployment_test")
+holdout_root = Path("data/covid_deployment_test")
 classes = ["Normal", "COVID"]
 holdout_size = 2000
 
@@ -237,7 +241,7 @@ for cls in classes:
         stats.append((cls, img.size[0], img.size[1], arr.mean(), arr.std()))
 
 df_stats = pd.DataFrame(stats, columns=['class', 'width', 'height', 'mean_intensity', 'std_intensity'])
-display(df_stats.groupby('class').agg(['mean', 'std', 'min', 'max']).round(3).T)
+print(df_stats.groupby('class').agg(['mean', 'std', 'min', 'max']).round(3).T)
 print('الأحجام الموجودة:', Counter(zip(df_stats.width, df_stats.height)))
 
 # 3. Brightness distribution for each category: significant overlap = good; clear separation = potential shortcut
@@ -267,27 +271,27 @@ from collections import Counter
 from torch.utils.data import DataLoader
 
 train_dataset = COVID_19_Dataset(
-    data_dir='/content/covid_split/train',
+    data_dir='data/covid_split/train',
     transform=train_transforms
 )
 
 # We pass the classes from the training set so that the class encoding is consistent across all sets.
 val_dataset = COVID_19_Dataset(
-    data_dir='/content/covid_split/val',
+    data_dir='data/covid_split/val',
     transform=val_transforms,
     classes=train_dataset.classes
 )
 
 # Post-deployment test images: Used solely for final evaluation; no training-related decisions are made based on them.
 holdout_dataset = COVID_19_Dataset(
-    data_dir='/content/covid_deployment_test',
+    data_dir='data/covid_deployment_test',
     transform=val_transforms,
     classes=train_dataset.classes
 )
 
-train_loader = DataLoader(train_dataset, batch_size=32, shuffle=True, num_workers=2, pin_memory=True)
-val_loader = DataLoader(val_dataset, batch_size=32, shuffle=False, num_workers=2, pin_memory=True)
-holdout_loader = DataLoader(holdout_dataset, batch_size=32, shuffle=False, num_workers=2, pin_memory=True)
+train_loader = DataLoader(train_dataset, batch_size=32, shuffle=True, num_workers=NUM_WORKERS, pin_memory=True)
+val_loader = DataLoader(val_dataset, batch_size=32, shuffle=False, num_workers=NUM_WORKERS, pin_memory=True)
+holdout_loader = DataLoader(holdout_dataset, batch_size=32, shuffle=False, num_workers=NUM_WORKERS, pin_memory=True)
 
 #To ensure that the DataLoader is working and the classes match
 print("Category ordering:", train_dataset.class_to_idx)
@@ -550,7 +554,7 @@ print(f"COVID cases detected: {tp}/{cm[pos_label].sum()} | missed (FN): {fn} | f
 
 """# Save Final Model & Export to ONNX"""
 
-!pip install -q onnx onnxruntime
+# Install first (in a terminal): pip install -r requirements-train.txt
 
 import onnxruntime as ort
 

@@ -16,3 +16,6 @@ venv/
 .env
 kaggle.json
 *.zip
+
+# Dataset split created by the training script
+data/
