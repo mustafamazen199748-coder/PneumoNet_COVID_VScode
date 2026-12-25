@@ -150,20 +150,9 @@ This file represents the inference gateway and actual operation of the model, an
 1. **Run the Docker Container:** To run the model and API service directly, execute the following command in the Terminal:
 
    ```bash
-   docker run -it --rm -p 8080:8000 covid-api
+   docker run -it --rm -p 8080:8000 pneumonet
    ```
 
 2. **Test the Model via the Interactive Interface:** After running the container, open the following link in your browser to upload chest X-ray images and test the model:
 
    * 🔗 **<http://localhost:8080/docs>**
-
----
-
-### Local Execution Steps (Optional)
-
-* **Explore Experiments:** Open `notebook_PneumoNet-COVID.ipynb` using Jupyter Notebook or Google Colab to view preprocessing steps, exploratory data analysis, and parameter comparison results.
-* **Final Training and Model Generation:** To train the model using the best parameters and export `final_model.onnx`, execute the following command:
-
-  ```bash
-  python train_PneumoNet_COVID_.py
-  ```
